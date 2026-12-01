@@ -1,4 +1,6 @@
+using System.IO;
 using System.Net;
+using System.Text.Json;
 using Grpc.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using StarCitizenMobiGlass.Telemetry.Generated;
@@ -12,6 +14,18 @@ internal static class Program
     public static void Main()
     {
         ApplicationConfiguration.Initialize();
+        SimulatorShip[] fleet;
+        try
+        {
+            fleet = SimulatorShip.LoadFleet();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show($"Could not load ships.json. {ex.Message}", "Telemetry simulator",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
         var state = new SimulatorState();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
@@ -35,7 +49,7 @@ internal static class Program
 
         try
         {
-            Application.Run(new SimulatorWindow(state));
+            Application.Run(new SimulatorWindow(state, fleet));
         }
         finally
         {
@@ -60,15 +74,25 @@ public sealed class ManualTelemetryService(SimulatorState state) : GameTelemetry
 
 public sealed record SimulatorShip(string Name, string ClassName, string Manufacturer, long Instance)
 {
-    public static SimulatorShip[] Fleet { get; } =
-    [
-        new("C8R Pisces", "ANVL_C8R_Pisces", "Anvil", 930568944773),
-        new("Gladius", "AEGS_Gladius", "Aegis", 1002),
-        new("Cutlass Black", "DRAK_Cutlass_Black", "Drake", 1003),
-        new("Vulture", "DRAK_Vulture", "Drake", 1004),
-        new("Prospector", "MISC_Prospector", "MISC", 1005),
-        new("Constellation Andromeda", "RSI_Constellation_Andromeda", "RSI", 1006)
-    ];
+    private sealed record Entry(string Name, string Manufacturer, long Instance = 1);
+
+    public static SimulatorShip[] LoadFleet()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "ships.json");
+        var catalog = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(path),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (catalog is null || catalog.Count == 0)
+            throw new JsonException("The fleet must contain at least one vehicle.");
+
+        return catalog.Select(pair =>
+        {
+            var entry = pair.Value;
+            if (string.IsNullOrWhiteSpace(pair.Key) || entry is null ||
+                string.IsNullOrWhiteSpace(entry.Name) || string.IsNullOrWhiteSpace(entry.Manufacturer))
+                throw new JsonException($"Vehicle '{pair.Key}' requires a class, name and manufacturer.");
+            return new SimulatorShip(entry.Name, pair.Key, entry.Manufacturer, entry.Instance);
+        }).OrderBy(ship => ship.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
 }
 
 public sealed class SimulatorState
@@ -119,7 +143,7 @@ internal sealed class SimulatorWindow : Form
     private readonly ComboBox _ships = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
     private readonly Label _readings = new() { AutoSize = true, Margin = new Padding(4, 12, 4, 4) };
 
-    public SimulatorWindow(SimulatorState state)
+    public SimulatorWindow(SimulatorState state, SimulatorShip[] fleet)
     {
         _state = state;
         Text = "Star Citizen telemetry simulator";
@@ -134,16 +158,30 @@ internal sealed class SimulatorWindow : Form
         Controls.Add(layout);
         layout.Controls.Add(new Label { AutoSize = true, Text = "Streaming locally on 127.0.0.1:2942" });
         var picker = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        picker.Controls.Add(new Label { AutoSize = true, Text = "Test ship" });
-        _ships.DisplayMember = nameof(SimulatorShip.Name);
-        _ships.DataSource = SimulatorShip.Fleet;
-        _ships.SelectedIndexChanged += (_, _) =>
-        {
-            if (_state.Current.Actor.State.Locomotion == ActorLocomotionState.Seated)
-                SetState(ActorLocomotionState.Seated);
-        };
+        var manufacturers = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+        picker.Controls.Add(new Label { AutoSize = true, Text = "Manufacturer" });
+        picker.Controls.Add(manufacturers);
+        picker.Controls.Add(new Label { AutoSize = true, Text = "Ship / vehicle" });
         picker.Controls.Add(_ships);
         layout.Controls.Add(picker);
+
+        _ships.DisplayMember = nameof(SimulatorShip.Name);
+        _ships.SelectedIndexChanged += (_, _) =>
+        {
+            if (_ships.SelectedItem is SimulatorShip && _state.Current.Actor.State.Locomotion == ActorLocomotionState.Seated)
+                SetState(ActorLocomotionState.Seated);
+        };
+        manufacturers.SelectedIndexChanged += (_, _) =>
+        {
+            _ships.Items.Clear();
+            _ships.Items.AddRange(fleet.Where(ship => ship.Manufacturer == (string?)manufacturers.SelectedItem).ToArray());
+            _ships.SelectedIndex = 0;
+        };
+        manufacturers.Items.AddRange(fleet.Select(ship => ship.Manufacturer).Distinct()
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray());
+        var initialShip = fleet.FirstOrDefault(ship => ship.ClassName == "ANVL_C8R_Pisces") ?? fleet[0];
+        manufacturers.SelectedItem = initialShip.Manufacturer;
+        _ships.SelectedItem = initialShip;
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         layout.Controls.Add(buttons);
         foreach (var (caption, mode) in new[] { ("On foot", ActorLocomotionState.OnFoot),
@@ -172,7 +210,7 @@ internal sealed class SimulatorWindow : Form
 
     private void SetState(ActorLocomotionState mode)
     {
-        var ship = _ships.SelectedItem as SimulatorShip ?? SimulatorShip.Fleet[0];
+        if (_ships.SelectedItem is not SimulatorShip ship) return;
         _state.Select(mode, ship);
         ShowReadings();
     }
