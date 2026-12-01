@@ -1,0 +1,212 @@
+{
+  "AEGS_Avenger_Titan": {
+    "name": "Avenger Titan",
+    "manufacturer": "Aegis"
+  },
+  "AEGS_Gladius": {
+    "name": "Gladius",
+    "manufacturer": "Aegis",
+    "instance": 1002
+  },
+  "AEGS_Reclaimer": {
+    "name": "Reclaimer",
+    "manufacturer": "Aegis"
+  },
+  "ANVL_Asgard": {
+    "name": "Asgard",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_C8R_Pisces": {
+    "name": "C8R Pisces Rescue",
+    "manufacturer": "Anvil",
+    "instance": 930568944773
+  },
+  "ANVL_C8X_Pisces_Expedition": {
+    "name": "C8X Pisces Expedition",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_C8_Pisces": {
+    "name": "C8 Pisces",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_Hornet_F7CM_Mk2": {
+    "name": "F7C-M Super Hornet Mk II",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_Liberator": {
+    "name": "Liberator",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_Paladin": {
+    "name": "Paladin",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_Spartan": {
+    "name": "HM6 Spartan",
+    "manufacturer": "Anvil"
+  },
+  "ANVL_Terrapin_Medic": {
+    "name": "Terrapin Medic",
+    "manufacturer": "Anvil"
+  },
+  "ARGO_ATLS": {
+    "name": "ATLS",
+    "manufacturer": "Argo"
+  },
+  "ARGO_ATLS_GEO": {
+    "name": "ATLS GEO",
+    "manufacturer": "Argo"
+  },
+  "ARGO_ATLS_GEO_IKTI_NTLS": {
+    "name": "ATLS IKTI Akuma",
+    "manufacturer": "Argo"
+  },
+  "ARGO_MOLE": {
+    "name": "MOLE",
+    "manufacturer": "Argo"
+  },
+  "ARGO_MPUV_1T": {
+    "name": "MPUV Tractor",
+    "manufacturer": "Argo"
+  },
+  "ARGO_MPUV_Transport": {
+    "name": "MPUV Personnel",
+    "manufacturer": "Argo"
+  },
+  "CNOU_Mustang_Alpha": {
+    "name": "Mustang Alpha",
+    "manufacturer": "Consolidated Outland"
+  },
+  "DRAK_Clipper": {
+    "name": "Clipper",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Command_Module": {
+    "name": "Command Module",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Cutlass_Black": {
+    "name": "Cutlass Black",
+    "manufacturer": "Drake",
+    "instance": 1003
+  },
+  "DRAK_Cutlass_Red": {
+    "name": "Cutlass Red",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Dragonfly": {
+    "name": "Dragonfly Black",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Dragonfly_Pink": {
+    "name": "Dragonfly Starkitten Edition",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Golem": {
+    "name": "Golem",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Golem_BTALA": {
+    "name": "Golem Alliance",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Golem_OX": {
+    "name": "Golem OX",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Ironclad_Assault": {
+    "name": "Ironclad Assault",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Marauder": {
+    "name": "Marauder",
+    "manufacturer": "Drake"
+  },
+  "DRAK_Vulture": {
+    "name": "Vulture",
+    "manufacturer": "Drake",
+    "instance": 1004
+  },
+  "GAMA_Hyun": {
+    "name": "Hyūn",
+    "manufacturer": "Gatac"
+  },
+  "GLSN_Shiv": {
+    "name": "Shiv",
+    "manufacturer": "Grey's"
+  },
+  "GRIN_MTC": {
+    "name": "MTC",
+    "manufacturer": "Greycat"
+  },
+  "GRIN_PTV": {
+    "name": "PTV",
+    "manufacturer": "Greycat"
+  },
+  "GRIN_UTV": {
+    "name": "UTV",
+    "manufacturer": "Greycat"
+  },
+  "MISC_Hull_B": {
+    "name": "Hull B",
+    "manufacturer": "MISC"
+  },
+  "MISC_Prospector": {
+    "name": "Prospector",
+    "manufacturer": "MISC",
+    "instance": 1005
+  },
+  "MISC_Starfarer": {
+    "name": "Starfarer",
+    "manufacturer": "MISC"
+  },
+  "MRAI_Pulse": {
+    "name": "Pulse",
+    "manufacturer": "Mirai"
+  },
+  "ORIG_M80": {
+    "name": "M80",
+    "manufacturer": "Origin"
+  },
+  "RSI_Aurora_GS_SE": {
+    "name": "Aurora Mk I SE",
+    "manufacturer": "RSI"
+  },
+  "RSI_Constellation_Andromeda": {
+    "name": "Constellation Andromeda",
+    "manufacturer": "RSI",
+    "instance": 1006
+  },
+  "RSI_Polaris": {
+    "name": "Polaris",
+    "manufacturer": "RSI"
+  },
+  "RSI_Salvation": {
+    "name": "Salvation",
+    "manufacturer": "RSI"
+  },
+  "RSI_Ursa_Medivac": {
+    "name": "Ursa Medivac",
+    "manufacturer": "RSI"
+  },
+  "RSI_Ursa_Rover": {
+    "name": "Ursa",
+    "manufacturer": "RSI"
+  },
+  "TMBL_Cyclone": {
+    "name": "Cyclone",
+    "manufacturer": "Tumbril"
+  },
+  "VNCL_Scythe": {
+    "name": "Scythe",
+    "manufacturer": "Vanduul"
+  },
+  "XIAN_Nox": {
+    "name": "Nox",
+    "manufacturer": "Aopoa"
+  },
+  "XIAN_Scout": {
+    "name": "Khartu-al",
+    "manufacturer": "Aopoa"
+  }
+}
