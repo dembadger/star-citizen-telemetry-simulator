@@ -71,7 +71,7 @@ public static class SyntheticScenarios
                         }
                     },
                     Shields = new VehicleShields { Level = 0.96f },
-                    MasterMode = new VehicleMasterModeState { Mode = VehicleMasterMode.Scm }
+                    Annunciators = new VehicleAnnunciator { MasterMode = VehicleMasterMode.Scm }
                 }
             },
             Actor = new ActorFrame

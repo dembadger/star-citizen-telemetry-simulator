@@ -103,6 +103,15 @@ public sealed class SimulatorState
 
     public SimulatorState() => _current = _examples[0];
 
+    public void ToggleMasterMode()
+    {
+        var frame = Current.Clone();
+        if (frame.Vehicle is null) return;
+        var lamps = frame.Vehicle.State.Annunciators;
+        lamps.MasterMode = lamps.MasterMode == VehicleMasterMode.Scm ? VehicleMasterMode.Navigation : VehicleMasterMode.Scm;
+        Volatile.Write(ref _current, frame);
+    }
+
     public void ApplyPreset(AlertPreset preset) => Volatile.Write(ref _current, PresetFrames.Apply(Current, preset));
 
     public void Select(ActorLocomotionState mode, SimulatorShip ship)
@@ -119,6 +128,8 @@ public sealed class SimulatorState
         if (frame.Vehicle is { } vehicle)
         {
             vehicle.State.Name = $"{ship.ClassName}_{ship.Instance}";
+            if (Current.Vehicle?.State is { } previous && previous.ClassName == ship.ClassName)
+                vehicle.State.Annunciators.MasterMode = previous.Annunciators.MasterMode;
             vehicle.State.ClassName = ship.ClassName;
             vehicle.State.Manufacturer = ship.Manufacturer;
             var instruments = vehicle.State.Flight.Instruments;
@@ -128,8 +139,11 @@ public sealed class SimulatorState
             instruments.Heading = random.Next(360);
             instruments.RadarAltitude = random.Next(1, 2001);
             instruments.Altitude = instruments.RadarAltitude + random.Next(0, 501);
-            instruments.HydrogenFuel = random.Next(0, 101);
-            instruments.QuantumFuel = random.Next(0, 101);
+            instruments.HydrogenFuel = random.Next(0, 101) / 100f;
+            if (ship.ClassName is "AEGS_Gladius" or "RSI_Polaris")
+                instruments.ClearQuantumFuel();
+            else
+                instruments.QuantumFuel = random.Next(0, 101);
             vehicle.State.Shields.Level = random.Next(0, 101);
         }
 
@@ -139,6 +153,7 @@ public sealed class SimulatorState
 
 internal sealed class SimulatorWindow : Form
 {
+    private readonly Button _masterMode = new() { Text = "Toggle SCM / NAV", AutoSize = true };
     private readonly SimulatorState _state;
     private readonly ComboBox _ships = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
     private readonly Label _readings = new() { AutoSize = true, Margin = new Padding(4, 12, 4, 4) };
@@ -195,6 +210,8 @@ internal sealed class SimulatorWindow : Form
         var randomise = new Button { Text = "Randomise readings", AutoSize = true };
         randomise.Click += (_, _) => SetState(_state.Current.Actor.State.Locomotion);
         buttons.Controls.Add(randomise);
+        _masterMode.Click += (_, _) => { _state.ToggleMasterMode(); ShowReadings(); };
+        buttons.Controls.Add(_masterMode);
         var presets = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         foreach (var (label, preset) in new[] { ("Low hunger", AlertPreset.LowHunger), ("Low thirst", AlertPreset.LowThirst),
             ("Low oxygen", AlertPreset.LowOxygen), ("Unbreathable", AlertPreset.Unbreathable), ("Recover", AlertPreset.Recover) })
@@ -218,11 +235,12 @@ internal sealed class SimulatorWindow : Form
     private void ShowReadings()
     {
         var frame = _state.Current;
+        _masterMode.Enabled = frame.Vehicle != null;
         var vitals = frame.Actor.Vitals;
         _readings.Text = $"{frame.Actor.State.Locomotion}    Health {vitals.Health.Current}%    Oxygen {vitals.Oxygen.Current}%\n" +
             $"Hunger {vitals.Hunger.Current}%    Thirst {vitals.Thirst.Current}%    Heart rate {vitals.HeartRate} bpm" +
             $"\nAtmosphere: {(frame.Actor.Environment.BreathableAtmosphere ? "breathable" : "not breathable")}";
         if (frame.Vehicle is { } vehicle)
-            _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
+            _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    {(vehicle.State.Annunciators.MasterMode == VehicleMasterMode.Scm ? "SCM" : "NAV")}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
     }
 }

@@ -85,12 +85,17 @@ message VehicleMasterModeState {
   bool spooled = 2;
 }
 
+message VehicleAnnunciator {
+  optional VehicleMasterMode master_mode = 6;
+}
+
 message VehicleState {
   string name = 1;
   string class_name = 2;
   string manufacturer = 3;
   int32 type = 4;
   bool lights_enabled = 5;
+  VehicleAnnunciator annunciators = 7;
   VehicleFlight flight = 8;
   VehicleShields shields = 10;
   optional float health = 11;
