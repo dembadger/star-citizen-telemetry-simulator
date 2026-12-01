@@ -65,6 +65,14 @@
     "name": "MOLE",
     "manufacturer": "Argo"
   },
+  "ARGO_MOLE_BTALA": {
+    "name": "MOLE Alliance",
+    "manufacturer": "Argo"
+  },
+  "ARGO_MOLE_Teach": {
+    "name": "MOLE Teach's Special",
+    "manufacturer": "Argo"
+  },
   "ARGO_MPUV_1T": {
     "name": "MPUV Tractor",
     "manufacturer": "Argo"
@@ -114,6 +122,10 @@
     "name": "Golem OX",
     "manufacturer": "Drake"
   },
+  "DRAK_Golem_Teach": {
+    "name": "Golem Teach's Special",
+    "manufacturer": "Drake"
+  },
   "DRAK_Ironclad_Assault": {
     "name": "Ironclad Assault",
     "manufacturer": "Drake"
@@ -155,6 +167,10 @@
     "name": "Prospector",
     "manufacturer": "MISC",
     "instance": 1005
+  },
+  "MISC_Prospector_BTALA": {
+    "name": "Prospector Alliance",
+    "manufacturer": "MISC"
   },
   "MISC_Starfarer": {
     "name": "Starfarer",
