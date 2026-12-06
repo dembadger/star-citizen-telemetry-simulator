@@ -11,9 +11,16 @@ namespace StarCitizenMobiGlass.TelemetrySimulator;
 internal static class Program
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        bool headless = args.Contains("--headless", StringComparer.OrdinalIgnoreCase);
+        int logArg = Array.IndexOf(args, "--parity-log");
+        if (logArg >= 0 && logArg + 1 == args.Length)
+            throw new ArgumentException("Use --parity-log with a new test Game.log path.");
+        var logPath = logArg >= 0 ? args[logArg + 1] :
+            Path.Combine(Path.GetTempPath(), "StarCitizenTelemetrySimulator", Guid.NewGuid().ToString("N"), "Game.log");
+        var parity = new ParityScenario(logPath);
         SimulatorShip[] fleet;
         try
         {
@@ -49,7 +56,12 @@ internal static class Program
 
         try
         {
-            Application.Run(new SimulatorWindow(state, fleet));
+            if (headless)
+            {
+                parity.PlayAsync(state.ChangeBalance, host.Lifetime.ApplicationStopping).GetAwaiter().GetResult();
+                host.WaitForShutdownAsync().GetAwaiter().GetResult();
+            }
+            else Application.Run(new SimulatorWindow(state, fleet, parity, Path.GetFullPath(logPath)));
         }
         finally
         {
@@ -101,7 +113,18 @@ public sealed class SimulatorState
     private TelemetryStreamResponse _current;
     public TelemetryStreamResponse Current => Volatile.Read(ref _current);
 
-    public SimulatorState() => _current = _examples[0];
+    public SimulatorState()
+    {
+        _current = _examples[0].Clone();
+        _current.Actor.State.UecBalance = ParityScenario.StartingBalance;
+    }
+
+    public void ChangeBalance(int amount)
+    {
+        var frame = Current.Clone();
+        frame.Actor.State.UecBalance = Math.Max(1, frame.Actor.State.UecBalance + amount);
+        Volatile.Write(ref _current, frame);
+    }
 
     public void ToggleMasterMode()
     {
@@ -117,6 +140,7 @@ public sealed class SimulatorState
     public void Select(ActorLocomotionState mode, SimulatorShip ship)
     {
         var frame = _examples.Single(example => example.Actor.State.Locomotion == mode).Clone();
+        frame.Actor.State.UecBalance = Current.Actor.State.UecBalance;
         var random = Random.Shared;
         var vitals = frame.Actor.Vitals;
         vitals.Health.Current = random.Next(40, 101);
@@ -158,7 +182,7 @@ internal sealed class SimulatorWindow : Form
     private readonly ComboBox _ships = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
     private readonly Label _readings = new() { AutoSize = true, Margin = new Padding(4, 12, 4, 4) };
 
-    public SimulatorWindow(SimulatorState state, SimulatorShip[] fleet)
+    public SimulatorWindow(SimulatorState state, SimulatorShip[] fleet, ParityScenario parity, string logPath)
     {
         _state = state;
         Text = "Star Citizen telemetry simulator";
@@ -221,6 +245,24 @@ internal sealed class SimulatorWindow : Form
             presets.Controls.Add(button);
         }
         layout.Controls.Add(presets);
+        var wallet = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        foreach (int amount in new[] { ParityScenario.Earn, -ParityScenario.Spend })
+        {
+            var button = new Button { Text = $"{amount:+#,0;-#,0} aUEC", AutoSize = true };
+            button.Click += (_, _) => { _state.ChangeBalance(amount); ShowReadings(); };
+            wallet.Controls.Add(button);
+        }
+        layout.Controls.Add(wallet);
+
+        var events = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        foreach (var (label, body) in ParityScenario.Events)
+        {
+            var button = new Button { Text = label, AutoSize = true };
+            button.Click += (_, _) => parity.Append(body);
+            events.Controls.Add(button);
+        }
+        layout.Controls.Add(events);
+        layout.Controls.Add(new TextBox { ReadOnly = true, Text = logPath, Width = 590 });
         layout.Controls.Add(_readings);
         SetState(ActorLocomotionState.OnFoot);
     }
@@ -239,7 +281,7 @@ internal sealed class SimulatorWindow : Form
         var vitals = frame.Actor.Vitals;
         _readings.Text = $"{frame.Actor.State.Locomotion}    Health {vitals.Health.Current}%    Oxygen {vitals.Oxygen.Current}%\n" +
             $"Hunger {vitals.Hunger.Current}%    Thirst {vitals.Thirst.Current}%    Heart rate {vitals.HeartRate} bpm" +
-            $"\nAtmosphere: {(frame.Actor.Environment.BreathableAtmosphere ? "breathable" : "not breathable")}";
+            $"\nWallet: {frame.Actor.State.UecBalance:N0} aUEC\nAtmosphere: {(frame.Actor.Environment.BreathableAtmosphere ? "breathable" : "not breathable")}";
         if (frame.Vehicle is { } vehicle)
             _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    {(vehicle.State.Annunciators.MasterMode == VehicleMasterMode.Scm ? "SCM" : "NAV")}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
     }
