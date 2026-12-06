@@ -15,5 +15,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build src/TelemetrySimulator -c Release
-      - run: ./scripts/Test-Stream.ps1 ./src/TelemetrySimulator/bin/Release/net10.0-windows/StarCitizenTelemetrySimulator.exe
+      - run: dotnet publish src/TelemetrySimulator -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - run: ./scripts/Test-Stream.ps1 ./publish/StarCitizenTelemetrySimulator.exe
+      - run: Copy-Item LICENSE publish/LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TelemetrySimulator-win-x64
+          path: publish/
+          if-no-files-found: error
