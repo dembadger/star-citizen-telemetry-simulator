@@ -19,11 +19,14 @@ public static class SyntheticScenarios
                     Thirst = new Gauge { Current = 61, Max = 100 },
                     BodyTemperature = new Gauge { Current = 36.5f, Max = 100 },
                     HeartRate = 68,
-                    Pressure = 1
+                    Pressure = 1,
+                    Gravity = 1,
+                    IntoxicationLevel = 0
                 },
                 Environment = new ActorEnvironment
                 {
                     ExternalTemperature = 21,
+                    AmbientRadiationRate = 0,
                     BreathableAtmosphere = true
                 }
             }
@@ -71,7 +74,7 @@ public static class SyntheticScenarios
                         }
                     },
                     Shields = new VehicleShields { Level = 0.96f },
-                    Annunciators = new VehicleAnnunciator { MasterMode = VehicleMasterMode.Scm }
+                    MasterMode = new VehicleMasterModeState { Mode = VehicleMasterMode.Scm }
                 }
             },
             Actor = new ActorFrame
@@ -96,13 +99,14 @@ public static class SyntheticScenarios
     ];
 }
 
-public enum AlertPreset { LowHunger, LowThirst, LowOxygen, Unbreathable, Recover }
+public enum AlertPreset { LowHunger, LowThirst, LowOxygen, Unbreathable, Recover, Radiation, Intoxicated, LowPressureGravity, MissingReadings }
 
 public static class PresetFrames
 {
     public static TelemetryStreamResponse Apply(TelemetryStreamResponse current, AlertPreset preset)
     {
         var frame = current.Clone();
+        frame.Events = null;
         var actor = frame.Actor;
         var vitals = actor.Vitals;
         switch (preset)
@@ -111,7 +115,27 @@ public static class PresetFrames
             case AlertPreset.LowThirst: vitals.Thirst.Current = 5; break;
             case AlertPreset.LowOxygen: vitals.Oxygen.Current = 5; break;
             case AlertPreset.Unbreathable: actor.Environment.BreathableAtmosphere = false; break;
+            case AlertPreset.Radiation: actor.Environment.AmbientRadiationRate = 0.25f; break;
+            case AlertPreset.Intoxicated: vitals.IntoxicationLevel = 2; break;
+            case AlertPreset.LowPressureGravity:
+                vitals.Pressure = 0.35f;
+                vitals.Gravity = 0.2f;
+                break;
+            case AlertPreset.MissingReadings:
+                actor.Environment.ClearAmbientRadiationRate();
+                actor.Environment.ClearExternalTemperature();
+                vitals.ClearPressure();
+                vitals.ClearGravity();
+                vitals.ClearIntoxicationLevel();
+                vitals.ClearHeartRate();
+                break;
             case AlertPreset.Recover:
+                actor.Environment.ExternalTemperature = 21;
+                actor.Environment.AmbientRadiationRate = 0;
+                vitals.Pressure = 1;
+                vitals.Gravity = 1;
+                vitals.IntoxicationLevel = 0;
+                vitals.HeartRate = 68;
                 vitals.Hunger.Current = vitals.Hunger.Max;
                 vitals.Thirst.Current = vitals.Thirst.Max;
                 vitals.Oxygen.Current = vitals.Oxygen.Max;
