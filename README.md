@@ -8,6 +8,10 @@ Select **Manufacturer**, then **Ship / vehicle**. Changing the selection while s
 
 ## Test FleetLink on a local KFSC stack
 
+Use **Elevated radiation**, **Intoxicated**, and **Low pressure / gravity** to change specific readings. **Missing readings** clears their protobuf presence, and **Recover** restores the synthetic baseline, including explicit zero radiation and intoxication. These are synthetic values, and the simulator does not assign units to the raw radiation, pressure or gravity fields.
+
+**Exercise all fields** emits a synthetic frame covering every telemetry field in the checked-in KFSC 5.0 PTU descriptor. It includes vehicle systems, weapons, countermeasures, actor readings, events, turret and force feedback. It does not emulate game-action RPCs or claim that the live client emits every field. Events in that fixture are delivered once per stream. The same scenario is available with `--headless --schema-coverage` and checked by the stream probe.
+
 The simulator starts with **25,000 aUEC**. Use **+1,500 aUEC** and **−400 aUEC** to exercise the wallet. The shard, location, armistice, downed, recovery and quantum controls append fresh synthetic events to the test Game.log shown in the window. The simulator creates a separate file each run and refuses an existing path.
 
 Set `SCMOBIGLAS_GAME_LOG` to that test file before launching a parity build of MobiGlass or the Forwarder. Pair against the local KFSC stack. In org sharing, enable **Share aUEC with the org**, exercise the wallet and turn the setting off. For fleet sharing, join a fleet and trigger fresh events to check the fleet view and the org view separately.

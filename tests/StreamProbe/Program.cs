@@ -1,3 +1,6 @@
+using Google.Protobuf;
+using Google.Protobuf.Reflection;
+using System.Text.Json;
 using Grpc.Core;
 using Grpc.Net.Client;
 using StarCitizenMobiGlass.Telemetry.Generated;
@@ -13,9 +16,22 @@ while (true)
         using var call = client.TelemetryStream(new TelemetryStreamRequest(), cancellationToken: timeout.Token);
         if (!await call.ResponseStream.MoveNext(timeout.Token))
             throw new InvalidOperationException("Stream ended before a frame arrived.");
+        if (args.Contains("--schema-coverage"))
+        {
+            using var frame = JsonDocument.Parse(JsonFormatter.Default.Format(call.ResponseStream.Current));
+            VerifyFields(TelemetryStreamResponse.Descriptor, frame.RootElement);
+            if (!await call.ResponseStream.MoveNext(timeout.Token) || call.ResponseStream.Current.Events is not null)
+                throw new InvalidOperationException("Schema coverage events must be sent once per connection.");
+            Console.WriteLine("Received every declared telemetry field over gRPC.");
+            break;
+        }
         var actor = call.ResponseStream.Current.Actor;
         if (actor?.State?.Locomotion != ActorLocomotionState.OnFoot || actor.Vitals?.Health is null)
             throw new InvalidOperationException("Expected on-foot vitals at startup.");
+        if (!actor.Environment.HasAmbientRadiationRate || actor.Environment.AmbientRadiationRate != 0 ||
+            !actor.Vitals.HasIntoxicationLevel || actor.Vitals.IntoxicationLevel != 0 ||
+            !actor.Vitals.HasPressure || !actor.Vitals.HasGravity)
+            throw new InvalidOperationException("Expected explicit zero and baseline environmental readings on foot.");
         if (args.Length == 1 && args[0] == "--parity")
         {
             do
@@ -33,5 +49,22 @@ while (true)
     catch (RpcException ex) when (ex.StatusCode == StatusCode.Unavailable && !timeout.IsCancellationRequested)
     {
         await Task.Delay(250, timeout.Token);
+    }
+}
+
+static void VerifyFields(MessageDescriptor descriptor, JsonElement message)
+{
+    foreach (var field in descriptor.Fields.InFieldNumberOrder())
+    {
+        if (!message.TryGetProperty(field.JsonName, out var value))
+            throw new InvalidOperationException($"Coverage fixture omitted {field.FullName}.");
+        if (field.IsRepeated)
+        {
+            if (value.GetArrayLength() == 0)
+                throw new InvalidOperationException($"Coverage fixture left {field.FullName} empty.");
+            if (field.FieldType == FieldType.Message)
+                foreach (var item in value.EnumerateArray()) VerifyFields(field.MessageType, item);
+        }
+        else if (field.FieldType == FieldType.Message) VerifyFields(field.MessageType, value);
     }
 }
