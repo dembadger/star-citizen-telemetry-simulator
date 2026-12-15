@@ -34,6 +34,8 @@ internal static class Program
         }
 
         var state = new SimulatorState();
+        bool schemaCoverage = args.Contains("--schema-coverage", StringComparer.OrdinalIgnoreCase);
+        if (schemaCoverage) state.ShowSchemaCoverage();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 2942,
@@ -58,7 +60,8 @@ internal static class Program
         {
             if (headless)
             {
-                parity.PlayAsync(state.ChangeBalance, host.Lifetime.ApplicationStopping).GetAwaiter().GetResult();
+                if (!schemaCoverage)
+                    parity.PlayAsync(state.ChangeBalance, host.Lifetime.ApplicationStopping).GetAwaiter().GetResult();
                 host.WaitForShutdownAsync().GetAwaiter().GetResult();
             }
             else Application.Run(new SimulatorWindow(state, fleet, parity, Path.GetFullPath(logPath)));
@@ -76,9 +79,18 @@ public sealed class ManualTelemetryService(SimulatorState state) : GameTelemetry
     public override async Task TelemetryStream(TelemetryStreamRequest request,
         IServerStreamWriter<TelemetryStreamResponse> stream, ServerCallContext context)
     {
+        TelemetryStreamResponse? previous = null;
         while (!context.CancellationToken.IsCancellationRequested)
         {
-            await stream.WriteAsync(state.Current);
+            var frame = state.Current;
+            var message = frame;
+            if (ReferenceEquals(frame, previous) && frame.Events is not null)
+            {
+                message = frame.Clone();
+                message.Events = null;
+            }
+            await stream.WriteAsync(message);
+            previous = frame;
             await Task.Delay(250, context.CancellationToken);
         }
     }
@@ -130,10 +142,12 @@ public sealed class SimulatorState
     {
         var frame = Current.Clone();
         if (frame.Vehicle is null) return;
-        var lamps = frame.Vehicle.State.Annunciators;
-        lamps.MasterMode = lamps.MasterMode == VehicleMasterMode.Scm ? VehicleMasterMode.Navigation : VehicleMasterMode.Scm;
+        var mode = frame.Vehicle.State.MasterMode;
+        mode.Mode = mode.Mode == VehicleMasterMode.Scm ? VehicleMasterMode.Navigation : VehicleMasterMode.Scm;
         Volatile.Write(ref _current, frame);
     }
+
+    public void ShowSchemaCoverage() => Volatile.Write(ref _current, SchemaCoverage.Create());
 
     public void ApplyPreset(AlertPreset preset) => Volatile.Write(ref _current, PresetFrames.Apply(Current, preset));
 
@@ -152,8 +166,8 @@ public sealed class SimulatorState
         if (frame.Vehicle is { } vehicle)
         {
             vehicle.State.Name = $"{ship.ClassName}_{ship.Instance}";
-            if (Current.Vehicle?.State is { } previous && previous.ClassName == ship.ClassName)
-                vehicle.State.Annunciators.MasterMode = previous.Annunciators.MasterMode;
+            if (Current.Vehicle?.State is { MasterMode: { } previousMode } previous && previous.ClassName == ship.ClassName)
+                vehicle.State.MasterMode.Mode = previousMode.Mode;
             vehicle.State.ClassName = ship.ClassName;
             vehicle.State.Manufacturer = ship.Manufacturer;
             var instruments = vehicle.State.Flight.Instruments;
@@ -245,6 +259,19 @@ internal sealed class SimulatorWindow : Form
             presets.Controls.Add(button);
         }
         layout.Controls.Add(presets);
+        var environment = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        foreach (var (label, preset) in new[] { ("Elevated radiation", AlertPreset.Radiation),
+            ("Intoxicated", AlertPreset.Intoxicated), ("Low pressure / gravity", AlertPreset.LowPressureGravity),
+            ("Missing readings", AlertPreset.MissingReadings) })
+        {
+            var button = new Button { Text = label, AutoSize = true };
+            button.Click += (_, _) => { _state.ApplyPreset(preset); ShowReadings(); };
+            environment.Controls.Add(button);
+        }
+        var coverage = new Button { Text = "Exercise all fields", AutoSize = true };
+        coverage.Click += (_, _) => { _state.ShowSchemaCoverage(); ShowReadings(); };
+        environment.Controls.Add(coverage);
+        layout.Controls.Add(environment);
         var wallet = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         foreach (int amount in new[] { ParityScenario.Earn, -ParityScenario.Spend })
         {
@@ -279,10 +306,15 @@ internal sealed class SimulatorWindow : Form
         var frame = _state.Current;
         _masterMode.Enabled = frame.Vehicle != null;
         var vitals = frame.Actor.Vitals;
+        var air = frame.Actor.Environment;
+        static string Reading(bool present, float value) => present ? $"{value:G4}" : "—";
         _readings.Text = $"{frame.Actor.State.Locomotion}    Health {vitals.Health.Current}%    Oxygen {vitals.Oxygen.Current}%\n" +
-            $"Hunger {vitals.Hunger.Current}%    Thirst {vitals.Thirst.Current}%    Heart rate {vitals.HeartRate} bpm" +
+            $"Hunger {vitals.Hunger.Current}%    Thirst {vitals.Thirst.Current}%    Heart rate {Reading(vitals.HasHeartRate, vitals.HeartRate)} bpm" +
             $"\nWallet: {frame.Actor.State.UecBalance:N0} aUEC\nAtmosphere: {(frame.Actor.Environment.BreathableAtmosphere ? "breathable" : "not breathable")}";
+        _readings.Text += $"\nExternal temperature: {Reading(air.HasExternalTemperature, air.ExternalTemperature)} °C\nRadiation: {Reading(air.HasAmbientRadiationRate, air.AmbientRadiationRate)}    " +
+            $"Pressure: {Reading(vitals.HasPressure, vitals.Pressure)}    Gravity: {Reading(vitals.HasGravity, vitals.Gravity)}    " +
+            $"Intoxication: {(vitals.HasIntoxicationLevel ? vitals.IntoxicationLevel.ToString() : "—")}";
         if (frame.Vehicle is { } vehicle)
-            _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    {(vehicle.State.Annunciators.MasterMode == VehicleMasterMode.Scm ? "SCM" : "NAV")}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
+            _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    {(vehicle.State.MasterMode.Mode == VehicleMasterMode.Scm ? "SCM" : "NAV")}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
     }
 }
