@@ -22,7 +22,7 @@ internal static class SchemaCoverage
         frame.Actor.Environment.AmbientRadiationRate = 0.25f;
         frame.Vehicle.State.Type = VehicleType.Spaceship;
         frame.Vehicle.State.Shields.Faces.Clear();
-        frame.Vehicle.State.Shields.Faces.AddRange([25f, 50f, 75f, 100f]);
+        frame.Vehicle.State.Shields.Faces.AddRange([0.25f, 0.5f, 0.75f, 1f]);
         frame.Vehicle.State.MasterMode.Mode = VehicleMasterMode.Scm;
         return frame;
     }

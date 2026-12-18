@@ -181,8 +181,8 @@ public sealed class SimulatorState
             if (ship.ClassName is "AEGS_Gladius" or "RSI_Polaris")
                 instruments.ClearQuantumFuel();
             else
-                instruments.QuantumFuel = random.Next(0, 101);
-            vehicle.State.Shields.Level = random.Next(0, 101);
+                instruments.QuantumFuel = random.Next(0, 101) / 100f;
+            vehicle.State.Shields.Level = random.Next(0, 101) / 100f;
         }
 
         Volatile.Write(ref _current, frame);
@@ -312,7 +312,7 @@ internal sealed class SimulatorWindow : Form
             $"Hunger {vitals.Hunger.Current}%    Thirst {vitals.Thirst.Current}%    Heart rate {Reading(vitals.HasHeartRate, vitals.HeartRate)} bpm" +
             $"\nWallet: {frame.Actor.State.UecBalance:N0} aUEC\nAtmosphere: {(frame.Actor.Environment.BreathableAtmosphere ? "breathable" : "not breathable")}";
         _readings.Text += $"\nExternal temperature: {Reading(air.HasExternalTemperature, air.ExternalTemperature)} °C\nRadiation: {Reading(air.HasAmbientRadiationRate, air.AmbientRadiationRate)}    " +
-            $"Pressure: {Reading(vitals.HasPressure, vitals.Pressure)}    Gravity: {Reading(vitals.HasGravity, vitals.Gravity)}    " +
+            $"Pressure (atm): {Reading(vitals.HasPressure, vitals.Pressure)}    Gravity (G): {Reading(vitals.HasGravity, vitals.Gravity)}    " +
             $"Intoxication: {(vitals.HasIntoxicationLevel ? vitals.IntoxicationLevel.ToString() : "—")}";
         if (frame.Vehicle is { } vehicle)
             _readings.Text += $"\n{(_ships.SelectedItem as SimulatorShip)?.Name}    {(vehicle.State.MasterMode.Mode == VehicleMasterMode.Scm ? "SCM" : "NAV")}    Speed {vehicle.State.Flight.Instruments.Speed} m/s    Heading {vehicle.State.Flight.Instruments.Heading}°";
